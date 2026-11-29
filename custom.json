@@ -16,6 +16,14 @@
       "cmd": "wget -qO- https://raw.githubusercontent.com/online4tech/claude-ipk/main/install.sh | sh",
       "path": "/usr/lib/enigma2/python/Plugins/Extensions/Online4TechToolkit",
       "remove": "rm -rf '/usr/lib/enigma2/python/Plugins/Extensions/Online4TechToolkit'"
+    },
+    {
+      "name": "Online4Tech EPG",
+      "desc": "تحديث القنوات ودليل البرامج EPG عربي وإنجليزي للنايل سات (MBC وبين وأوسن)",
+      "category": "Plugins",
+      "cmd": "wget -q --no-check-certificate -O /tmp/o4tepg.ipk https://raw.githubusercontent.com/online4tech/online4Tech/main/Online4TechEPG/dist/enigma2-plugin-extensions-online4techepg_1.2.0_all.ipk && opkg install --force-reinstall /tmp/o4tepg.ipk",
+      "path": "/usr/lib/enigma2/python/Plugins/Extensions/Online4TechEPG",
+      "remove": "rm -rf '/usr/lib/enigma2/python/Plugins/Extensions/Online4TechEPG'"
     }
   ]
 }
