@@ -146,6 +146,10 @@ class Metrics(object):
     def rect(self, x, y, w, h):
         return 'position="%s" size="%s"' % (self.pos(x, y), self.size(w, h))
 
+    def drop(self, n):
+        """Tajawal sits high in its line box: move button captions down so they look centred."""
+        return int(round(n * self.fs * 0.2 / 100.0)) if FONT_NAME != "Regular" else 0
+
     def font(self, n, bold=False):
         bump = 1.06 if FONT_NAME != "Regular" else 1.0
         face = BOLD_NAME if bold else FONT_NAME
@@ -190,7 +194,7 @@ def _footer(m):
                    % (m.pix("btn_" + c), m.rect(x, 972, 250, 56)))
         out.append('<widget name="key_%s" %s font="%s" %s foregroundColor="#FFFFFF" transparent="1" '
                    'halign="center" valign="center" zPosition="3" />\n'
-                   % (c, m.rect(x, 972, 250, 56), m.font(26, True), SHADOW))
+                   % (c, m.rect(x, 972 + m.drop(26), 250, 56), m.font(26, True), SHADOW))
     out.append('<widget name="ver" %s font="%s" foregroundColor="%s" transparent="1" '
                'halign="right" valign="center" zPosition="3" />\n'
                % (m.rect(1440, 972, 400, 56), m.font(24), MUTED))
@@ -287,12 +291,27 @@ def _glass_text(name):
 # ------------------------------------------------------------ store (card grid) screen
 STORE_COLS, STORE_ROWS = 4, 3
 CARD_W, CARD_H, CARD_GX, CARD_GY = 250, 196, 16, 14
+CARD_NAME_SIZE = 22               # two lines fit between the icon and the Install pill
 GRID_X, GRID_Y = 364, 272
 
 
 def card_xy(i):
     col, row = i % STORE_COLS, i // STORE_COLS
     return GRID_X + col * (CARD_W + CARD_GX), GRID_Y + row * (CARD_H + CARD_GY)
+
+
+def _side_text(m, x, w, color, selected):
+    """Category list: the MenuList only keeps the selection (the store screen hides it); each
+    caption is a label centred on its button. 'sstxt' is the caption of the selected button."""
+    out = ['<widget name="cats" %s itemHeight="%d" scrollbarMode="showNever" transparent="1" />\n'
+           % (m.rect(x, 206, w, 738), m.S(40))]
+    names = [("sbt%d" % i, 206 + 40 * i, color, 2) for i in range(side_slots())]
+    for nm, y, col, z in names + [("sstxt", 206, selected, 4)]:
+        out.append('<widget name="%s" %s font="%s" %s foregroundColor="%s" transparent="1" '
+                   'halign="center" valign="center" zPosition="%d" />\n'
+                   % (nm, m.rect(x, y, w, 40), m.font(22, True),
+                      SHADOW if col == "#FFFFFF" else "", col, z))
+    return "".join(out)
 
 
 def _glass_store(name):
@@ -305,6 +324,8 @@ def _glass_store(name):
                  % (m.pix(img), m.rect(x0, y0, w, h), z))
 
     def lab(nm, x0, y0, w, h, size, color, align="center", z=4, valign="center", btn=False):
+        if btn:
+            y0 += m.drop(size)
         x.append('<widget name="%s" %s font="%s" %s foregroundColor="%s" transparent="1" '
                  'halign="%s" valign="%s" zPosition="%d" />\n'
                  % (nm, m.rect(x0, y0, w, h), m.font(size, btn), SHADOW if btn else "", color, align, valign, z))
@@ -318,12 +339,9 @@ def _glass_store(name):
     for i in range(side_slots()):
         x.append('<widget name="sbg%d" pixmap="%s" %s alphatest="blend" zPosition="1" />\n'
                  % (i, m.pix("sbtn_40"), m.rect(38, 206 + 40 * i, 272, 40)))
-    x.append('<widget name="ssel" pixmap="%s" %s alphatest="blend" zPosition="2" />\n'
+    x.append('<widget name="ssel" pixmap="%s" %s alphatest="blend" zPosition="3" />\n'
              % (m.pix("sbtn_sel_%s_40" % theme()), m.rect(38, 206, 272, 40)))
-    x.append('<widget name="cats" %s font="%s" itemHeight="%d" scrollbarMode="showNever" '
-             'transparent="1" foregroundColor="%s" foregroundColorSelected="#FFFFFF" '
-             'backgroundColorSelected="#00000000" zPosition="3" />\n'
-             % (m.rect(38, 206, 272, 738), m.font(22, True), m.S(40), TEXT))
+    x.append(_side_text(m, 38, 272, TEXT, "#FFFFFF"))
     lab("title", 376, 202, 470, 52, 36, TEXT, "left")
     pix("search", 868, 202, 560, 54, 1)
     lab("search", 904, 204, 490, 50, 24, MUTED, "left")
@@ -334,7 +352,7 @@ def _glass_store(name):
                  % (i, m.pix("card"), m.rect(cx, cy, CARD_W, CARD_H)))
         x.append('<widget name="ci%d" %s alphatest="blend" zPosition="3" />\n'
                  % (i, m.rect(cx + 89, cy + 12, 72, 72)))
-        lab("cn%d" % i, cx + 8, cy + 92, CARD_W - 16, 52, 26, TEXT)
+        lab("cn%d" % i, cx + 6, cy + 84, CARD_W - 12, 66, CARD_NAME_SIZE, TEXT)
         x.append('<widget name="cp%d" pixmap="%s" %s alphatest="blend" zPosition="2" />\n'
                  % (i, m.pix("pill_blue"), m.rect(cx + 30, cy + 152, 190, 38)))
         lab("cl%d" % i, cx + 30, cy + 152, 190, 38, 23, "#FFFFFF", btn=True)
@@ -419,6 +437,8 @@ class _B(object):
 
     def lab(self, nm, x, y, w, h, size, color, align="left", z=4, valign="center", bold=False):
         btn = nm.startswith(("key_", "cl", "db"))
+        if btn:
+            y += self.m.drop(size)
         self.x.append('<widget name="%s" %s font="%s" %s foregroundColor="%s" transparent="1" '
                       'halign="%s" valign="%s" zPosition="%d" />\n'
                       % (nm, self.m.rect(x, y, w, h), self.m.font(size, btn or bold), SHADOW if btn else "",
@@ -552,12 +572,8 @@ def _rows_store(name):
     b.box("panel_d", 1440, 190, 440, 770, 0, st.get("panel"))
     for i in range(side_slots()):
         b.wbox("sbg%d" % i, "srow_40", 54, 206 + 40 * i, 352, 40, 1, st.get("row"))
-    b.wbox("ssel", "srow_sel_40", 54, 206, 352, 40, 2, st["accent"])
-    b.x.append('<widget name="cats" %s font="%s" itemHeight="%d" scrollbarMode="showNever" '
-               'transparent="1" foregroundColor="%s" foregroundColorSelected="%s" '
-               'backgroundColorSelected="#00000000" zPosition="3" />\n'
-               % (b.m.rect(54, 206, 352, 738), b.m.font(22, True), b.m.S(40), st["text"],
-                  st["pilltext"]))
+    b.wbox("ssel", "srow_sel_40", 54, 206, 352, 40, 3, st["accent"])
+    b.x.append(_side_text(b.m, 54, 352, st["text"], st["pilltext"]))
     b.lab("title", ROW_X, 192, 400, 58, 34, st["accent"])
     b.box("search", 840, 194, 560, 54, 1, st.get("row"))
     b.lab("search", 876, 196, 490, 50, 23, st["muted"])

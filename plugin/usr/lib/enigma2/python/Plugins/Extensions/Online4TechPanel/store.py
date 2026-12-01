@@ -19,8 +19,9 @@ from . import catalog
 from .i18n import T
 from .screens import (_start_clock, mark_opening, mark_shown, ConsoleScreen, FEED_FILTER, FEED_PREFIX, OPKG_INSTALLED, _ask_restart,
                       _guard, _run, _watch_close)
-from .skin import (is_flat, metrics, side_geometry, side_layout, side_slots, skin_store, store_geometry,
-                   theme, uses_rows)
+from .skin import (CARD_NAME_SIZE, CARD_W, is_flat, metrics, side_geometry, side_layout, side_slots,
+                   skin_store, store_geometry, theme, uses_rows)
+from .textfit import fit_one, width, wrap_two
 from .utils import (compatible, item_key, load_favs, log, parse_opkg_list, pretty_name,
                     save_favs)
 
@@ -96,6 +97,9 @@ class O4TStore(Screen):
         self._px = {}
         for i in range(side_slots()):
             self["sbg%d" % i] = (Label if self.flat else Pixmap)()
+            self["sbt%d" % i] = Label("")
+        self["sstxt"] = Label("")
+        self.side_names, self.side_size = [], 22
         self["ssel"] = (Label if self.flat else Pixmap)()
         self.side_pitch, self.side_h = 40, 40
         self["title"] = Label("")
@@ -147,6 +151,7 @@ class O4TStore(Screen):
     # ------------------------------------------------------------ setup
     def layout_done(self):
         mark_shown()
+        self["cats"].hide()      # keeps the selection only; the captions are the sbt labels
         self.build_cats()
         self.set_focus("side")
         _run(self.console, OPKG_INSTALLED, self.got_installed)
@@ -182,12 +187,7 @@ class O4TStore(Screen):
         self.side_pitch, self.side_h = pitch, h
         m = metrics()
         x, y0, w = side_geometry()
-        try:
-            self["cats"].l.setItemHeight(m.S(pitch))
-            face, px = m.font(size, True).split(";")
-            self["cats"].l.setFont(0, gFont(face, int(px)))
-        except Exception as exc:
-            log("side list layout failed: %s" % exc)
+        self.side_size = size
         if self.rowsmode:
             img, sel = "srow_%d" % h, "srow_sel_%d" % h
         else:
@@ -197,14 +197,17 @@ class O4TStore(Screen):
             try:
                 if i >= n:
                     wdg.hide()
+                    self["sbt%d" % i].hide()
                     continue
                 wdg.instance.move(ePoint(m.S(x), m.S(y0 + i * pitch + (pitch - h) // 2)))
                 wdg.instance.resize(eSize(m.S(w), m.S(h)))
                 if not self.flat:
                     wdg.instance.setPixmap(self.px(img))
                 wdg.show()
-            except Exception:
-                pass
+                self.place_text("sbt%d" % i, i)
+                self["sbt%d" % i].show()
+            except Exception as exc:
+                log("side button layout failed: %s" % exc)
         try:
             self["ssel"].instance.resize(eSize(m.S(w), m.S(h)))
             if not self.flat:
@@ -212,6 +215,41 @@ class O4TStore(Screen):
         except Exception:
             pass
         self.update_side_sel()
+
+    def place_text(self, name, row):
+        """Put a category caption exactly on button number row (vertically centred)."""
+        m = metrics()
+        x, y0, w = side_geometry()
+        y = y0 + row * self.side_pitch + (self.side_pitch - self.side_h) // 2
+        wdg = self[name].instance
+        wdg.move(ePoint(m.S(x), m.S(y + m.drop(self.side_size))))
+        wdg.resize(eSize(m.S(w), m.S(self.side_h)))
+
+    def side_font(self, name, text):
+        """The tier's font size, made smaller only when the caption is too wide for the button."""
+        m = metrics()
+        _x, _y, w = side_geometry()
+        size = self.side_size
+        while size > 16 and width(text) * size * 1.06 * m.fs / 10000.0 > w - 32:
+            size -= 1
+        face, px = m.font(size, True).split(";")
+        self[name].instance.setFont(gFont(face, int(px)))
+
+    def draw_side_text(self):
+        """Captions of all buttons; the selected one is written by 'sstxt' above the highlight."""
+        for i in range(side_slots()):
+            text = self.side_names[i] if i < len(self.side_names) else ""
+            try:
+                if i == self.cat_idx:
+                    self.side_font("sstxt", text)
+                    self["sstxt"].setText(text)
+                    self.place_text("sstxt", i)
+                    text = ""
+                else:
+                    self.side_font("sbt%d" % i, text)
+            except Exception as exc:
+                log("side caption failed: %s" % exc)
+            self["sbt%d" % i].setText(text)
 
     def update_side_sel(self):
         m = metrics()
@@ -222,14 +260,16 @@ class O4TStore(Screen):
             self["ssel"].show()
         except Exception:
             pass
+        self.draw_side_text()
 
     def build_cats(self):
         self.reset_cache()
         entries = self.cat_entries()
         self.cat_keys = [e[0] for e in entries]
         self.cat_idx = 0
+        self.side_names = [e[1] for e in entries]
         self.layout_side(len(entries))
-        self["cats"].setList([e[1] for e in entries])
+        self["cats"].setList(self.side_names)
         start = 1 if len(entries) > 1 else 0
         self.cat_idx = start
         try:
@@ -344,11 +384,11 @@ class O4TStore(Screen):
         cat = self.current_cat()
         base = T("m_plugins") if self.kind == "plugin" else T("m_skins")
         if self.o4_query:
-            self["title"].setText("%s - %s" % (base, T("search_all")))
+            self.set_title("%s - %s" % (base, T("search_all")))
             self["search"].setText(self.o4_query)
         else:
             name = T("cat_feed") if cat == FEED else (T("cat_new") if cat == LATEST else (self.gname(cat) if cat else ""))
-            self["title"].setText(base if (not name or name == base) else "%s - %s" % (base, name))
+            self.set_title(base if (not name or name == base) else "%s - %s" % (base, name), name)
             self["search"].setText(T("search_hint"))
         for i in range(self.per):
             has = i < len(items)
@@ -363,7 +403,11 @@ class O4TStore(Screen):
                     self["%s%d" % (nm, i)].setText("")
                 continue
             it = items[i]
-            self["cn%d" % i].setText(clip(it["name"], 24 if self.rowsmode else 18))
+            if self.rowsmode:
+                # 310 px box, 27 px font
+                self["cn%d" % i].setText(fit_one(it["name"], int(310 * 10000.0 / (27 * 1.06 * metrics().fs))))
+            else:
+                self["cn%d" % i].setText(wrap_two(it["name"], self.name_width()))
             self["cd%d" % i].setText(clip(it.get("desc") or it.get("category", ""),
                                           30 if self.rowsmode else 26))
             self["cv%d" % i].setText(clip(str(it.get("version") or ""), 9) if self.rowsmode else "")
@@ -379,6 +423,18 @@ class O4TStore(Screen):
         self["pager"].setText(T("pager") % (self.o4_page + 1, self.pages(), len(self.rows)))
         self.draw_detail()
         self.draw_sel()
+
+    def set_title(self, text, short=""):
+        """Title left of the search box; drops to the section name alone when both don't fit."""
+        box, size = (370, 34) if self.rowsmode else (470, 36)
+        limit = int(box * 10000.0 / (size * 1.06 * metrics().fs))
+        if short and width(text) > limit:
+            text = short
+        self["title"].setText(fit_one(text, limit))
+
+    def name_width(self):
+        """Room for one line of a card name, in textfit units (depends on the font-size setting)."""
+        return int((CARD_W - 20) * 10000.0 / (CARD_NAME_SIZE * 1.06 * metrics().fs))
 
     def draw_sel(self):
         try:
@@ -533,12 +589,14 @@ class O4TStore(Screen):
     def build_labels_only(self):
         keep = self.cat_idx
         entries = self.cat_entries()
-        self["cats"].setList([e[1] for e in entries])
+        self.side_names = [e[1] for e in entries]
+        self["cats"].setList(self.side_names)
         try:
             self["cats"].moveToIndex(keep)
         except Exception:
             pass
         self.cat_idx = keep
+        self.update_side_sel()
         self.draw_page()
 
     def do_compat(self):
