@@ -33,6 +33,15 @@
       "path": "/usr/lib/enigma2/python/Plugins/Extensions/OnlineWebControl",
       "remove": "rm -rf '/usr/lib/enigma2/python/Plugins/Extensions/OnlineWebControl'",
       "added": "2026-11-30"
+    },
+    {
+      "name": "SkyBlueScan",
+      "desc": "سكان قنوات وإدارة القنوات والمفضلة - بلجن لرسيفرات إنيجما2",
+      "category": "Plugins",
+      "cmd": "wget https://raw.githubusercontent.com/online4tech/online4Tech/main/downloads/SkyBlueScan.tar.gz -O /tmp/SkyBlueScan.tar.gz && tar -xzf /tmp/SkyBlueScan.tar.gz -C / && rm -f /tmp/SkyBlueScan.tar.gz && init 4 && sleep 2 && init 3",
+      "path": "/usr/lib/enigma2/python/Plugins/Extensions/SkyBlueScan",
+      "remove": "rm -rf '/usr/lib/enigma2/python/Plugins/Extensions/SkyBlueScan'",
+      "added": "2026-12-01"
     }
   ]
 }
