@@ -42,6 +42,13 @@
       "path": "/usr/lib/enigma2/python/Plugins/Extensions/SkyBlueScan",
       "remove": "rm -rf '/usr/lib/enigma2/python/Plugins/Extensions/SkyBlueScan'",
       "added": "2026-12-01"
+    },
+    {
+      "name": "Online4Tech Diagnostic Pro",
+      "desc": "أداة تشخيص آمنة لأجهزة Enigma2: CPU وRAM والحرارة والتخزين وNAND قراءة فقط وSMART والشبكة والتونرات وسجلات النظام",
+      "category": "Tools",
+      "cmd": "wget -qO /tmp/o4t-diagnostic-pro.sh https://raw.githubusercontent.com/online4tech/Online4Tech-Repository/main/tools/diagnostics/o4t-diagnostic-pro.sh && chmod 755 /tmp/o4t-diagnostic-pro.sh && sh /tmp/o4t-diagnostic-pro.sh",
+      "added": "2026-12-04"
     }
   ]
 }
